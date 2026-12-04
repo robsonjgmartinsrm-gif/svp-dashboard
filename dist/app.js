@@ -67,7 +67,11 @@ async function loadPool() {
   const member = admin || value(await db.from('pool_members').select('user_id')
     .eq('pool_id',id).eq('user_id',session.user.id).maybeSingle());
   if (revision !== request) return;
-  if (!member) { show('join',true); return; }
+  if (!member) {
+    el('join-form').elements.name.value = session.user.user_metadata?.full_name || '';
+    show('join',true);
+    return;
+  }
   const responses = await Promise.all([
     db.from('pool_members').select('user_id,name,joined_on').eq('pool_id',id).order('name'),
     db.from('pool_weeks').select('fee_cents').eq('pool_id',id).eq('week',week).maybeSingle(),
@@ -145,17 +149,45 @@ async function onSession(next) {
   }
   if (session && changed) await loadDirectory();
 }
+function showSignup(signup) {
+  show('auth-form',!signup);
+  show('signup-form',signup);
+  el('auth-title').textContent = signup ? 'Criar conta' : 'Entre para acompanhar seus bolões';
+}
+function normalizePhone(input) {
+  const trimmed = input.trim();
+  const digits = trimmed.replace(/[^0-9]/g,'');
+  if (/^\+[1-9][0-9]{7,14}$/.test(trimmed.replace(/[ ()-]/g,''))) return '+'+digits;
+  if (/^[0-9 ()-]+$/.test(trimmed)) {
+    if (/^[1-9][0-9]{9,10}$/.test(digits)) return '+55'+digits;
+    if (/^55[1-9][0-9]{9,10}$/.test(digits)) return '+'+digits;
+  }
+  throw new Error('Informe um telefone com DDD. Para números de fora do Brasil, inclua o código do país com +.');
+}
+el('show-signup').onclick = () => { status(''); showSignup(true); el('signup-form').elements.full_name.focus(); };
+el('show-login').onclick = () => { status(''); showSignup(false); el('auth-form').elements.email.focus(); };
 el('auth-form').onsubmit = act(el('auth-form'), async event => {
   const form = new FormData(event.currentTarget);
-  const credentials = { email:form.get('email').trim(), password:form.get('password') };
-  if (event.submitter?.value === 'signup') {
-    const emailRedirectTo = new URL('./', window.location.href).href;
-    const data = value(await db.auth.signUp({...credentials, options:{emailRedirectTo}}));
-    if (!data.session) status('Confira seu e-mail para confirmar a conta e volte aqui para entrar.');
-  } else {
-    value(await db.auth.signInWithPassword(credentials));
-  }
+  value(await db.auth.signInWithPassword({email:form.get('email').trim(),password:form.get('password')}));
   el('auth-form').reset();
+});
+el('signup-form').onsubmit = act(el('signup-form'), async event => {
+  const form = new FormData(event.currentTarget);
+  const fullName = form.get('full_name').trim().replace(/\s+/g,' ');
+  if (!fullName.includes(' ') || fullName.length < 3) throw new Error('Informe seu nome completo.');
+  const phone = normalizePhone(form.get('phone'));
+  const email = form.get('email').trim();
+  const emailRedirectTo = new URL('./',window.location.href).href;
+  const data = value(await db.auth.signUp({
+    email,password:form.get('password'),
+    options:{emailRedirectTo,data:{full_name:fullName,phone}}
+  }));
+  el('signup-form').reset();
+  showSignup(false);
+  if (!data.session) {
+    el('auth-form').elements.email.value = email;
+    status('Confira seu e-mail para confirmar a conta e voltar ao bolão.');
+  }
 });
 el('logout').onclick = act(el('logout'), async () => value(await db.auth.signOut()));
 el('pool').onchange = act(el('pool'), async event => {

@@ -13,11 +13,19 @@
 <main>
 <p id="notice" role="status"></p>
 <section id="auth">
-<h2>Entre para acompanhar seus bolões</h2>
+<h2 id="auth-title">Entre para acompanhar seus bolões</h2>
 <form id="auth-form" class="form-stack">
 <label>E-mail <input name="email" type="email" autocomplete="email" required></label>
 <label>Senha <input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
-<div class="actions"><button class="primary" value="login">Entrar</button><button value="signup">Criar conta</button></div>
+<div class="actions"><button class="primary">Entrar</button><button type="button" id="show-signup">Criar conta</button></div>
+</form>
+<form id="signup-form" class="form-stack" hidden>
+<label>Nome completo <input name="full_name" autocomplete="name" minlength="3" maxlength="60" required></label>
+<label>Telefone com DDD <input name="phone" type="tel" autocomplete="tel" maxlength="24" placeholder="(24) 99999-9999" required></label>
+<p class="muted">O telefone poderá ser usado futuramente para enviar informações do bolão pelo WhatsApp.</p>
+<label>E-mail <input name="email" type="email" autocomplete="email" required></label>
+<label>Senha <input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+<div class="actions"><button class="primary">Criar conta</button><button type="button" id="show-login">Já tenho conta</button></div>
 </form>
 </section>
 <div id="app" hidden>
