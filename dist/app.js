@@ -1,0 +1,238 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+import { supabaseUrl, supabaseKey } from './config.js';
+
+const db = createClient(supabaseUrl, supabaseKey, {
+  auth: { storageKey: 'bolao-dos-amigos-auth' }
+});
+const el = id => document.getElementById(id);
+const show = (id, visible) => { el(id).hidden = !visible; };
+const status = message => { el('notice').textContent = message; };
+const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'}).format(new Date());
+function shift(key, days) {
+  const date = new Date(key + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0,10);
+}
+const monday = key => shift(key, -((new Date(key+'T12:00:00Z').getUTCDay()+6)%7));
+const short = key => key.slice(8)+'/'+key.slice(5,7);
+const money = cents => (cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const escape = value => String(value).replace(/[&<>"']/g, char => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+})[char]);
+const value = result => {
+  if (result.error) throw result.error;
+  return result.data;
+};
+let session, admin = false, pool = '', week = monday(today), games = [], request = 0;
+let mode, selectedPool, selectedWeek;
+
+function act(control, operation, report = status) {
+  return async event => {
+    event.preventDefault();
+    const button = event.submitter || control;
+    if (button.disabled) return;
+    button.disabled = true;
+    report('');
+    try { await operation(event); }
+    catch (error) {
+      report(error.message === 'Invalid login credentials'
+        ? 'Confira o e-mail e a senha e confirme o cadastro antes de entrar.'
+        : error.message || 'Não foi possível concluir. Tente novamente.');
+    }
+    finally { button.disabled = false; }
+  };
+}
+function renderGames() {
+  const day = el('day').value;
+  el('games').innerHTML = games.filter(game => !day || game.date === day).map(game =>
+    '<article class="game"><div class="game-head"><strong>Concurso '+game.contest+
+    '</strong><span class="muted">'+short(game.date)+'</span></div><div class="balls">'+
+    game.numbers.map(number => '<span>'+String(number).padStart(2,'0')+'</span>').join('')+
+    '</div></article>'
+  ).join('') || '<p class="muted">Nenhum jogo registrado no período.</p>';
+}
+async function loadPool() {
+  const revision = ++request;
+  show('dashboard',false);
+  show('join',false);
+  el('title').textContent = el('pool').selectedOptions[0]?.dataset.name || 'Meus bolões';
+  el('subtitle').textContent = pool ? 'Cotas da semana e jogos do grupo.' : 'Selecione um bolão para abrir o painel.';
+  const end = shift(week,6);
+  el('week').value = week;
+  el('period').textContent = short(week)+' a '+short(end);
+  el('day').min = week;
+  el('day').max = end;
+  if (!pool) return;
+  const id = pool;
+  const member = admin || value(await db.from('pool_members').select('user_id')
+    .eq('pool_id',id).eq('user_id',session.user.id).maybeSingle());
+  if (revision !== request) return;
+  if (!member) { show('join',true); return; }
+  const responses = await Promise.all([
+    db.from('pool_members').select('user_id,name,joined_on').eq('pool_id',id).order('name'),
+    db.from('pool_weeks').select('fee_cents').eq('pool_id',id).eq('week',week).maybeSingle(),
+    db.from('pool_payments').select('user_id,paid').eq('pool_id',id).eq('week',week),
+    db.from('pool_games').select('date,contest,numbers').eq('pool_id',id)
+      .gte('date',week).lte('date',end).order('date',{ascending:false}).order('contest',{ascending:false}),
+    admin ? db.rpc('bolao_invite',{target:id}) : Promise.resolve({data:null})
+  ]);
+  if (revision !== request) return;
+  const [members, pricing, payments, records, code] = responses.map(value);
+  const people = members.filter(person => person.joined_on <= end);
+  const eligible = new Set(people.map(person => person.user_id));
+  const paid = new Set(payments.filter(payment => payment.paid && eligible.has(payment.user_id))
+    .map(payment => payment.user_id));
+  const amount = pricing?.fee_cents ?? 2500;
+  games = records;
+  el('fee').value = (amount/100).toFixed(2);
+  el('fee-label').textContent = money(amount)+' por pessoa nesta semana.';
+  el('invite-code').value = code || '';
+  const metrics = admin
+    ? [['Recebido',money(paid.size*amount)],['Falta receber',money((people.length-paid.size)*amount)],['Cotas pagas',paid.size+' de '+people.length]]
+    : [['Participantes',people.length],['Minha cota',paid.has(session.user.id)?'Paga':people.some(person=>person.user_id===session.user.id)?'Pendente':'Sem cota']];
+  metrics.push(['Jogos na semana',games.length]);
+  el('metrics').innerHTML = metrics.map(([label,amount]) =>
+    '<div class="metric"><span>'+label+'</span><strong>'+amount+'</strong></div>').join('');
+  el('people').innerHTML = people.map(person => {
+    const isPaid = paid.has(person.user_id);
+    const badge = isPaid ? 'paid' : 'pending';
+    const text = isPaid ? 'Pago' : 'Pendente';
+    const payment = admin
+      ? '<button class="'+badge+'" data-user="'+person.user_id+'" aria-pressed="'+isPaid+'">'+text+'</button>'
+      : person.user_id === session.user.id ? '<span class="'+badge+'">'+text+'</span>' : '';
+    return '<div class="row"><span class="person"><span class="avatar">'+
+      escape(person.name.slice(0,2).toUpperCase())+'</span>'+escape(person.name)+'</span>'+payment+'</div>';
+  }).join('') || '<p class="muted">Nenhum participante nesta semana.</p>';
+  renderGames();
+  show('invite',admin);
+  show('fee-form',admin);
+  show('add-game',admin);
+  show('dashboard',true);
+}
+async function loadDirectory() {
+  const active = session;
+  const data = await Promise.all([
+    db.from('pools').select('id,name').order('name'),
+    db.from('pool_members').select('pool_id').eq('user_id',active.user.id),
+    db.rpc('bolao_is_admin')
+  ]);
+  if (session?.user.id !== active.user.id) return;
+  const [pools,memberships,isAdmin] = data.map(value);
+  admin = isAdmin;
+  const mine = new Set(memberships.map(item => item.pool_id));
+  el('pool').innerHTML = '<option value="">Selecione um bolão</option>'+
+    pools.map(item => '<option value="'+item.id+'" data-name="'+escape(item.name)+'">'+
+      escape(item.name)+(admin||mine.has(item.id)?'':' · Requer convite')+'</option>').join('');
+  if (!pools.some(item=>item.id===pool)) pool='';
+  if (!pool) pool=pools.find(item=>admin||mine.has(item.id))?.id || '';
+  el('pool').value=pool;
+  show('create',admin);
+  await loadPool();
+}
+async function onSession(next) {
+  const changed = session?.user.id !== next?.user.id;
+  session = next;
+  show('auth',!session);
+  show('app',Boolean(session));
+  show('logout',Boolean(session));
+  if (!session || changed) {
+    request++;
+    pool='';
+    week=monday(today);
+    games=[];
+    show('join',false);
+    show('dashboard',false);
+  }
+  if (session && changed) await loadDirectory();
+}
+el('auth-form').onsubmit = act(el('auth-form'), async event => {
+  const form = new FormData(event.currentTarget);
+  const credentials = { email:form.get('email').trim(), password:form.get('password') };
+  if (event.submitter?.value === 'signup') {
+    const emailRedirectTo = new URL('./', window.location.href).href;
+    const data = value(await db.auth.signUp({...credentials, options:{emailRedirectTo}}));
+    if (!data.session) status('Confira seu e-mail para confirmar a conta e volte aqui para entrar.');
+  } else {
+    value(await db.auth.signInWithPassword(credentials));
+  }
+  el('auth-form').reset();
+});
+el('logout').onclick = act(el('logout'), async () => value(await db.auth.signOut()));
+el('pool').onchange = act(el('pool'), async event => {
+  pool = event.target.value;
+  el('day').value = '';
+  await loadPool();
+});
+el('reload-pools').onclick = act(el('reload-pools'),loadDirectory);
+el('week').onchange = act(el('week'), async event => {
+  if (event.target.value) week=monday(event.target.value);
+  el('day').value='';
+  await loadPool();
+});
+el('day').onchange=renderGames;
+el('clear-day').onclick=()=>{el('day').value='';renderGames();};
+el('join-form').onsubmit = act(el('join-form'), async event => {
+  const data = new FormData(event.currentTarget);
+  const invite = data.get('invite').trim();
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(invite)) throw new Error('Cole o código de convite do bolão.');
+  value(await db.rpc('bolao_join',{target:pool,invite,display_name:data.get('name').trim()}));
+  el('join-form').reset();
+  await loadDirectory();
+});
+el('copy-code').onclick = act(el('copy-code'), async () => {
+  await navigator.clipboard.writeText(el('invite-code').value);
+  status('Código copiado.');
+});
+el('fee-form').onsubmit = act(el('fee-form'), async () => {
+  value(await db.from('pool_weeks').upsert({pool_id:pool,week,fee_cents:Math.round(el('fee').valueAsNumber*100)}));
+  await loadPool();
+});
+el('people').onclick = async event => {
+  const button = event.target.closest('button[data-user]');
+  if (!button) return;
+  await act(button, async () => {
+    value(await db.from('pool_payments').upsert({
+      pool_id:pool,week,user_id:button.dataset.user,paid:button.getAttribute('aria-pressed')!=='true'
+    }));
+    await loadPool();
+  })(event);
+};
+const editor = el('editor');
+function openEditor(kind) {
+  mode=kind;
+  selectedPool=pool;
+  selectedWeek=week;
+  el('feedback').textContent='';
+  el('form-title').textContent=kind==='pool'?'Criar bolão':'Registrar jogo';
+  el('fields').innerHTML=kind==='pool'
+    ? '<label>Nome do bolão <input name="name" placeholder="Bolão Stellantis" minlength="2" maxlength="80" required></label>'
+    : '<label>Data do jogo <input name="date" type="date" required></label><label>Concurso <input name="contest" type="number" min="1" max="99999999" step="1" required></label><label>Dezenas <textarea name="numbers" rows="3" required placeholder="Separe por espaços ou vírgulas"></textarea><span class="muted">De 15 a 20 dezenas distintas entre 01 e 25.</span></label>';
+  if (kind==='game') el('entry').elements.date.value=el('day').value||(monday(today)===week?today:week);
+  editor.showModal();
+}
+el('create').onclick=()=>openEditor('pool');
+el('add-game').onclick=()=>openEditor('game');
+el('cancel').onclick=()=>editor.close();
+el('entry').onsubmit = act(el('entry'), async event => {
+  const data = new FormData(event.currentTarget);
+  if (mode==='pool') {
+    pool=value(await db.rpc('bolao_create',{pool_name:data.get('name').trim()}));
+    el('day').value='';
+  } else {
+    const tokens=data.get('numbers').trim().split(/[\s,;]+/);
+    const numbers=tokens.map(Number).sort((a,b)=>a-b);
+    if (numbers.length<15||numbers.length>20||new Set(numbers).size!==numbers.length||
+        tokens.some(token=>!/^\d{1,2}$/.test(token)||Number(token)<1||Number(token)>25)) {
+      throw new Error('Informe de 15 a 20 dezenas distintas entre 01 e 25.');
+    }
+    const date=data.get('date');
+    value(await db.from('pool_games').insert({pool_id:selectedPool,date,contest:Number(data.get('contest')),numbers}));
+    if (pool===selectedPool && week===selectedWeek) { week=monday(date); el('day').value=date; }
+  }
+  editor.close();
+  try { await loadDirectory(); }
+  catch (error) { status(error.message); }
+}, message => { el('feedback').textContent=message; });
+db.auth.onAuthStateChange((_event,next) => {
+  setTimeout(() => onSession(next).catch(error=>status(error.message)),0);
+});
