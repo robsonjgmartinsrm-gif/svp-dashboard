@@ -24,7 +24,23 @@ const value = result => {
   return result.data;
 };
 let session, admin = false, pool = '', week = monday(today), games = [], request = 0;
-let mode, selectedPool, selectedWeek;
+let mode, selectedPool, selectedWeek, participantView = false;
+const manage = () => admin && !participantView;
+
+function updateRoleControls() {
+  show('create',manage());
+  show('view-mode',admin);
+  el('view-mode').textContent = participantView ? 'Voltar à administração' : 'Ver como participante';
+}
+function showJoin() {
+  const form = el('join-form');
+  form.elements.name.value = session.user.user_metadata?.full_name || '';
+  form.elements.invite.value = '';
+  form.elements.invite.disabled = admin;
+  show('join-invite',!admin);
+  el('join-title').textContent = admin ? 'Participar com minha cota' : 'Participar deste bolão';
+  show('join',true);
+}
 
 function act(control, operation, report = status) {
   return async event => {
@@ -64,21 +80,22 @@ async function loadPool() {
   el('day').max = end;
   if (!pool) return;
   const id = pool;
-  const member = admin || value(await db.from('pool_members').select('user_id')
+  const member = value(await db.from('pool_members').select('user_id')
     .eq('pool_id',id).eq('user_id',session.user.id).maybeSingle());
   if (revision !== request) return;
   if (!member) {
-    el('join-form').elements.name.value = session.user.user_metadata?.full_name || '';
-    show('join',true);
-    return;
+    showJoin();
+    if (!manage()) return;
   }
+  const paymentQuery = db.from('pool_payments').select('user_id,paid').eq('pool_id',id).eq('week',week);
+  if (!manage()) paymentQuery.eq('user_id',session.user.id);
   const responses = await Promise.all([
     db.from('pool_members').select('user_id,name,joined_on').eq('pool_id',id).order('name'),
     db.from('pool_weeks').select('fee_cents').eq('pool_id',id).eq('week',week).maybeSingle(),
-    db.from('pool_payments').select('user_id,paid').eq('pool_id',id).eq('week',week),
+    paymentQuery,
     db.from('pool_games').select('date,contest,numbers').eq('pool_id',id)
       .gte('date',week).lte('date',end).order('date',{ascending:false}).order('contest',{ascending:false}),
-    admin ? db.rpc('bolao_invite',{target:id}) : Promise.resolve({data:null})
+    manage() ? db.rpc('bolao_invite',{target:id}) : Promise.resolve({data:null})
   ]);
   if (revision !== request) return;
   const [members, pricing, payments, records, code] = responses.map(value);
@@ -91,7 +108,7 @@ async function loadPool() {
   el('fee').value = (amount/100).toFixed(2);
   el('fee-label').textContent = money(amount)+' por pessoa nesta semana.';
   el('invite-code').value = code || '';
-  const metrics = admin
+  const metrics = manage()
     ? [['Recebido',money(paid.size*amount)],['Falta receber',money((people.length-paid.size)*amount)],['Cotas pagas',paid.size+' de '+people.length]]
     : [['Participantes',people.length],['Minha cota',paid.has(session.user.id)?'Paga':people.some(person=>person.user_id===session.user.id)?'Pendente':'Sem cota']];
   metrics.push(['Jogos na semana',games.length]);
@@ -101,16 +118,16 @@ async function loadPool() {
     const isPaid = paid.has(person.user_id);
     const badge = isPaid ? 'paid' : 'pending';
     const text = isPaid ? 'Pago' : 'Pendente';
-    const payment = admin
+    const payment = manage()
       ? '<button class="'+badge+'" data-user="'+person.user_id+'" aria-pressed="'+isPaid+'">'+text+'</button>'
       : person.user_id === session.user.id ? '<span class="'+badge+'">'+text+'</span>' : '';
     return '<div class="row"><span class="person"><span class="avatar">'+
       escape(person.name.slice(0,2).toUpperCase())+'</span>'+escape(person.name)+'</span>'+payment+'</div>';
   }).join('') || '<p class="muted">Nenhum participante nesta semana.</p>';
   renderGames();
-  show('invite',admin);
-  show('fee-form',admin);
-  show('add-game',admin);
+  show('invite',manage());
+  show('fee-form',manage());
+  show('add-game',manage());
   show('dashboard',true);
 }
 async function loadDirectory() {
@@ -130,7 +147,7 @@ async function loadDirectory() {
   if (!pools.some(item=>item.id===pool)) pool='';
   if (!pool) pool=pools.find(item=>admin||mine.has(item.id))?.id || '';
   el('pool').value=pool;
-  show('create',admin);
+  updateRoleControls();
   await loadPool();
 }
 async function onSession(next) {
@@ -141,6 +158,7 @@ async function onSession(next) {
   show('logout',Boolean(session));
   if (!session || changed) {
     request++;
+    participantView=false;
     pool='';
     week=monday(today);
     games=[];
@@ -196,6 +214,12 @@ el('pool').onchange = act(el('pool'), async event => {
   await loadPool();
 });
 el('reload-pools').onclick = act(el('reload-pools'),loadDirectory);
+el('view-mode').onclick = act(el('view-mode'), async () => {
+  if (!admin) return;
+  participantView = !participantView;
+  updateRoleControls();
+  await loadPool();
+});
 el('week').onchange = act(el('week'), async event => {
   if (event.target.value) week=monday(event.target.value);
   el('day').value='';
@@ -205,9 +229,10 @@ el('day').onchange=renderGames;
 el('clear-day').onclick=()=>{el('day').value='';renderGames();};
 el('join-form').onsubmit = act(el('join-form'), async event => {
   const data = new FormData(event.currentTarget);
-  const invite = data.get('invite').trim();
+  const target = pool;
+  const invite = admin ? value(await db.rpc('bolao_invite',{target})) : data.get('invite').trim();
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(invite)) throw new Error('Cole o código de convite do bolão.');
-  value(await db.rpc('bolao_join',{target:pool,invite,display_name:data.get('name').trim()}));
+  value(await db.rpc('bolao_join',{target,invite,display_name:data.get('name').trim()}));
   el('join-form').reset();
   await loadDirectory();
 });
