@@ -48,9 +48,13 @@ function act(control, operation, report = status) {
     report('');
     try { await operation(event); }
     catch (error) {
-      report(error.message === 'Invalid login credentials'
-        ? 'Confira o e-mail e a senha e confirme o cadastro antes de entrar.'
-        : error.message || 'Não foi possível concluir. Tente novamente.');
+      let message = error.message || 'Não foi possível concluir. Tente novamente.';
+      if (error.code === 'invalid_credentials' || error.message === 'Invalid login credentials') {
+        message = 'E-mail ou senha incorretos. Confira os dados e tente de novo.';
+      } else if (error.code === 'email_not_confirmed') {
+        message = 'Sua conta ainda aguarda a confirmação do primeiro cadastro. Confira sua caixa de entrada.';
+      }
+      report(message);
     }
     finally { button.disabled = false; }
   };
