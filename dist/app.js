@@ -168,6 +168,7 @@ async function onSession(next) {
 function showSignup(signup) {
   show('auth-form',!signup);
   show('signup-form',signup);
+  show('recovery-form',false);
   el('auth-title').textContent = signup ? 'Criar conta' : 'Entre para acompanhar seus bolões';
 }
 function normalizePhone(input) {
@@ -182,6 +183,35 @@ function normalizePhone(input) {
 }
 el('show-signup').onclick = () => { status(''); showSignup(true); el('signup-form').elements.full_name.focus(); };
 el('show-login').onclick = () => { status(''); showSignup(false); el('auth-form').elements.email.focus(); };
+el('show-recovery').onclick = () => {
+  status('');
+  const email = el('recovery-form').elements.email;
+  email.value = el('auth-form').elements.email.value;
+  el('auth-form').elements.password.value = '';
+  show('auth-form',false);
+  show('recovery-form',true);
+  el('auth-title').textContent = 'Recuperar senha';
+  email.focus();
+};
+el('return-login').onclick = () => {
+  status('');
+  showSignup(false);
+  el('auth-form').elements.email.focus();
+};
+el('recovery-form').onsubmit = act(el('recovery-form'), async event => {
+  const email = new FormData(event.currentTarget).get('email').trim();
+  const redirectTo = new URL('/confirmar-email.html',window.location.origin).href;
+  const {error} = await db.auth.resetPasswordForEmail(email,{redirectTo});
+  if (error?.code === 'over_email_send_rate_limit' || error?.status === 429) {
+    throw new Error('Aguarde um momento antes de solicitar outro link.');
+  }
+  if (error && !['user_not_found','email_not_confirmed'].includes(error.code)) {
+    throw new Error('Não foi possível solicitar o link agora. Tente novamente.');
+  }
+  showSignup(false);
+  el('auth-form').elements.email.value = email;
+  status('Se esse e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Confira também o spam.');
+});
 el('auth-form').onsubmit = act(el('auth-form'), async event => {
   const form = new FormData(event.currentTarget);
   value(await db.auth.signInWithPassword({email:form.get('email').trim(),password:form.get('password')}));
