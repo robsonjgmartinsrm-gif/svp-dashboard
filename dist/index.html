@@ -26,6 +26,11 @@
 <label>E-mail <input name="email" type="email" autocomplete="email" required></label>
 <label>Senha <input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
 <div class="actions"><button class="primary">Entrar</button><button type="button" id="show-signup">Criar conta</button></div>
+<button type="button" id="show-recovery">Esqueci minha senha</button>
+</form>
+<form id="recovery-form" class="form-stack" hidden>
+<label>E-mail cadastrado <input name="email" type="email" autocomplete="email" required></label>
+<div class="actions"><button class="primary">Enviar link</button><button type="button" id="return-login">Voltar ao login</button></div>
 </form>
 <form id="signup-form" class="form-stack" hidden>
 <label>Nome completo <input name="full_name" autocomplete="name" minlength="3" maxlength="60" required></label>
