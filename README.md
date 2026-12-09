@@ -6,7 +6,7 @@ configura as tabelas e políticas para um banco novo.
 
 - O cadastro usa e-mail e senha. Configure o SMTP e as URLs de redirecionamento
   do Supabase Auth para o endereço publicado.
-- A lista de bolões fica disponível após o login. O acesso ao grupo exige seu convite.
+- Os bolões ficam abertos a contas com e-mail confirmado. Após o login, escolha o bolão e toque em Entrar no bolão, sem código. As permissões para administrar o grupo não mudam.
 - Apenas o administrador pode criar bolões, cadastrar jogos e confirmar pagamentos.
   Após aplicar a migração em um ambiente novo, insira o e-mail do administrador,
   em minúsculas, em `bolao_private.admin_emails` pelo SQL Editor. A conta precisa

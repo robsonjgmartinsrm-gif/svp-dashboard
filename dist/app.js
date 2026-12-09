@@ -35,9 +35,6 @@ function updateRoleControls() {
 function showJoin() {
   const form = el('join-form');
   form.elements.name.value = session.user.user_metadata?.full_name || '';
-  form.elements.invite.value = '';
-  form.elements.invite.disabled = admin;
-  show('join-invite',!admin);
   el('join-title').textContent = admin ? 'Participar com minha cota' : 'Participar deste bolão';
   show('join',true);
 }
@@ -94,11 +91,10 @@ async function loadPool() {
     db.from('pool_weeks').select('fee_cents').eq('pool_id',id).eq('week',week).maybeSingle(),
     paymentQuery,
     db.from('pool_games').select('date,contest,numbers').eq('pool_id',id)
-      .gte('date',week).lte('date',end).order('date',{ascending:false}).order('contest',{ascending:false}),
-    manage() ? db.rpc('bolao_invite',{target:id}) : Promise.resolve({data:null})
+      .gte('date',week).lte('date',end).order('date',{ascending:false}).order('contest',{ascending:false})
   ]);
   if (revision !== request) return;
-  const [members, pricing, payments, records, code] = responses.map(value);
+  const [members, pricing, payments, records] = responses.map(value);
   const people = members.filter(person => person.joined_on <= end);
   const eligible = new Set(people.map(person => person.user_id));
   const paid = new Set(payments.filter(payment => payment.paid && eligible.has(payment.user_id))
@@ -107,7 +103,6 @@ async function loadPool() {
   games = records;
   el('fee').value = (amount/100).toFixed(2);
   el('fee-label').textContent = money(amount)+' por pessoa nesta semana.';
-  el('invite-code').value = code || '';
   const metrics = manage()
     ? [['Recebido',money(paid.size*amount)],['Falta receber',money((people.length-paid.size)*amount)],['Cotas pagas',paid.size+' de '+people.length]]
     : [['Participantes',people.length],['Minha cota',paid.has(session.user.id)?'Paga':people.some(person=>person.user_id===session.user.id)?'Pendente':'Sem cota']];
@@ -125,7 +120,6 @@ async function loadPool() {
       escape(person.name.slice(0,2).toUpperCase())+'</span>'+escape(person.name)+'</span>'+payment+'</div>';
   }).join('') || '<p class="muted">Nenhum participante nesta semana.</p>';
   renderGames();
-  show('invite',manage());
   show('fee-form',manage());
   show('add-game',manage());
   show('dashboard',true);
@@ -143,9 +137,9 @@ async function loadDirectory() {
   const mine = new Set(memberships.map(item => item.pool_id));
   el('pool').innerHTML = '<option value="">Selecione um bolão</option>'+
     pools.map(item => '<option value="'+item.id+'" data-name="'+escape(item.name)+'">'+
-      escape(item.name)+(admin||mine.has(item.id)?'':' · Requer convite')+'</option>').join('');
+      escape(item.name)+'</option>').join('');
   if (!pools.some(item=>item.id===pool)) pool='';
-  if (!pool) pool=pools.find(item=>admin||mine.has(item.id))?.id || '';
+  if (!pool) pool=pools.find(item=>admin||mine.has(item.id))?.id || pools[0]?.id || '';
   el('pool').value=pool;
   updateRoleControls();
   await loadPool();
@@ -230,15 +224,9 @@ el('clear-day').onclick=()=>{el('day').value='';renderGames();};
 el('join-form').onsubmit = act(el('join-form'), async event => {
   const data = new FormData(event.currentTarget);
   const target = pool;
-  const invite = admin ? value(await db.rpc('bolao_invite',{target})) : data.get('invite').trim();
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(invite)) throw new Error('Cole o código de convite do bolão.');
-  value(await db.rpc('bolao_join',{target,invite,display_name:data.get('name').trim()}));
+  value(await db.rpc('bolao_join',{target,invite:null,display_name:data.get('name').trim()}));
   el('join-form').reset();
   await loadDirectory();
-});
-el('copy-code').onclick = act(el('copy-code'), async () => {
-  await navigator.clipboard.writeText(el('invite-code').value);
-  status('Código copiado.');
 });
 el('fee-form').onsubmit = act(el('fee-form'), async () => {
   value(await db.from('pool_weeks').upsert({pool_id:pool,week,fee_cents:Math.round(el('fee').valueAsNumber*100)}));
