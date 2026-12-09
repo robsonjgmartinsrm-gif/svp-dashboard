@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Bolão dos Amigos",
+  "short_name": "Bolão",
+  "lang": "pt-BR",
+  "description": "Acompanhe seus bolões, jogos e cotas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f3f9",
+  "theme_color": "#241438",
+  "icons": [
+    { "src": "/bolao-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/bolao-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/bolao-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

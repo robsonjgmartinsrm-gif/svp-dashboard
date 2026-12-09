@@ -23,3 +23,7 @@ Os novos cadastros enviam o endereço da tela de confirmação ao Supabase.
 A página verifica o usuário no Supabase antes de mostrar sucesso e remove
 da barra o fragmento com as credenciais da confirmação. Links já enviados
 podem continuar apontando para a configuração anterior.
+
+### Tela inicial do celular
+
+O site inclui um manifesto instalável, ícones e a opção **Instalar no celular** no fim da página. No Android, abra no Chrome; no iPhone, abra no Safari e use **Compartilhar → Adicionar à Tela de Início**. A instalação não substitui o login. É necessário estar online para acessar o painel; o service worker não armazena respostas do Supabase nem intercepta a confirmação de cadastro.
