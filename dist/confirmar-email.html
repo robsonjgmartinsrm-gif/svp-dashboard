@@ -16,7 +16,11 @@
     .eyebrow{font-size:.9rem;font-weight:750;color:#6329aa}
     h1{margin:.45rem 0 .75rem;font-size:clamp(1.75rem,6vw,2.5rem);line-height:1.12;letter-spacing:-.035em}
     p{line-height:1.55;margin:.5rem 0 1.5rem;color:#554665}
-    a{display:inline-flex;align-items:center;min-height:2.75rem;padding:.65rem 1.1rem;background:#6329aa;color:#fff;border-radius:.6rem;text-decoration:none;font-weight:700}
+    form{margin-bottom:1.25rem}label{display:grid;gap:.3rem;margin-bottom:.8rem}
+    input,button{font:inherit}input{width:100%;padding:.65rem;border:1px solid #b9acc7;border-radius:.5rem}
+    #password-error{margin:.5rem 0;color:#8c2240}#password-error:empty{display:none}
+    button{border:0;cursor:pointer}button:disabled{opacity:.65;cursor:wait}
+    a,button{display:inline-flex;align-items:center;min-height:2.75rem;padding:.65rem 1.1rem;background:#6329aa;color:#fff;border-radius:.6rem;text-decoration:none;font-weight:700}
     a:focus-visible{outline:3px solid #8952cc;outline-offset:4px}
   </style>
 </head>
@@ -24,11 +28,17 @@
 <header><nav><span class="mark" aria-hidden="true">✦</span>Bolão dos Amigos</nav></header>
 <main>
   <section aria-labelledby="title">
-    <span class="eyebrow">CONFIRMAÇÃO DE CADASTRO</span>
+    <span id="flow-label" class="eyebrow">CONFIRMAÇÃO DE CADASTRO</span>
     <div role="status" aria-live="polite" aria-atomic="true">
       <h1 id="title">Verificando seu e-mail…</h1>
       <p id="message">Só um instante enquanto conferimos seu link.</p>
     </div>
+    <form id="password-form" hidden>
+      <label>Nova senha <input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label>Confirmar nova senha <input name="confirmation" type="password" autocomplete="new-password" minlength="6" required></label>
+      <p id="password-error" role="alert"></p>
+      <button type="submit">Salvar nova senha</button>
+    </form>
     <a href="/">Ir para o Bolão</a>
     <noscript><p>Ative o JavaScript para conferir o resultado da confirmação.</p></noscript>
   </section>
