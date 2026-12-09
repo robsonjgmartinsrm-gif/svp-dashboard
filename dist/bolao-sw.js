@@ -10,3 +10,28 @@ self.addEventListener('fetch', (event) => {
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
   )));
 });
+
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('push', event => {
+  let game;
+  try { game = event.data?.json()?.game; } catch { return; }
+  if (typeof game !== 'string' || !/^[a-f0-9-]{36}$/i.test(game)) return;
+  event.waitUntil(self.registration.showNotification('Jogo efetivado', {
+    body: 'Um novo jogo foi registrado no seu bolão. Toque para conferir.',
+    icon: '/bolao-192.png',
+    tag: 'bolao-jogo-' + game,
+    renotify: false
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL('/', self.location.origin).href;
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const home = tabs.find(client => client.url === target);
+    if (home) return home.focus();
+    return self.clients.openWindow(target);
+  })());
+});

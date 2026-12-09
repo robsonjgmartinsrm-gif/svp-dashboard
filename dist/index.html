@@ -62,6 +62,12 @@
 <p><strong>Android:</strong> abra no Chrome. Toque em ⋮, em <strong>Adicionar à tela inicial</strong> e depois em <strong>Instalar</strong> ou <strong>Criar atalho</strong>, conforme a opção disponível.</p>
 <p><strong>iPhone:</strong> abra no Safari. Toque em <strong>Compartilhar</strong> e em <strong>Adicionar à Tela de Início</strong>. Se aparecer <strong>Abrir como App da Web</strong>, deixe ativado e toque em <strong>Adicionar</strong>.</p>
 </details>
+<section class="switcher" id="push-settings" hidden>
+<div class="heading"><div><h2>Avisos de novos jogos</h2><p>Receba uma notificação neste aparelho quando um jogo do seu bolão for registrado.</p></div>
+<button type="button" class="primary" id="push-turn-on" disabled>Ativar avisos</button>
+<button type="button" id="push-turn-off" hidden>Desativar avisos</button></div>
+<p class="muted" id="push-status" role="status"></p>
+</section>
 </main>
 <dialog id="editor"><form id="entry" class="form-stack"><h2 id="form-title"></h2><div id="fields" class="form-stack"></div><p id="feedback" role="alert"></p><div class="actions"><button type="button" id="cancel">Cancelar</button><button class="primary">Salvar</button></div></form></dialog>
 <script type="module" src="./app.js"></script>

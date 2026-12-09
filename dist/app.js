@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 import { supabaseUrl, supabaseKey } from './config.js';
+import { initPush } from './avisos.js';
 
 const db = createClient(supabaseUrl, supabaseKey, {
   auth: { storageKey: 'bolao-dos-amigos-auth' }
@@ -23,6 +24,7 @@ const value = result => {
   if (result.error) throw result.error;
   return result.data;
 };
+const push = initPush(db);
 let session, admin = false, pool = '', week = monday(today), games = [], request = 0;
 let mode, selectedPool, selectedWeek, participantView = false;
 const manage = () => admin && !participantView;
@@ -154,6 +156,7 @@ async function onSession(next) {
   show('auth',!session);
   show('app',Boolean(session));
   show('logout',Boolean(session));
+  if (changed || !session) void push.refresh(next?.user.id);
   if (!session || changed) {
     request++;
     participantView=false;
@@ -235,7 +238,10 @@ el('signup-form').onsubmit = act(el('signup-form'), async event => {
     status('Confira seu e-mail para confirmar a conta e voltar ao bolão.');
   }
 });
-el('logout').onclick = act(el('logout'), async () => value(await db.auth.signOut()));
+el('logout').onclick = act(el('logout'), async () => {
+  try { await push.clear(); } catch { /* Signing out must remain available offline. */ }
+  value(await db.auth.signOut());
+});
 el('pool').onchange = act(el('pool'), async event => {
   pool = event.target.value;
   el('day').value = '';

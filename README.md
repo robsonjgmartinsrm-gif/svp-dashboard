@@ -27,3 +27,9 @@ podem continuar apontando para a configuração anterior.
 ### Tela inicial do celular
 
 O site inclui um manifesto instalável, ícones e a opção **Instalar no celular** no fim da página. No Android, abra no Chrome; no iPhone, abra no Safari e use **Compartilhar → Adicionar à Tela de Início**. A instalação não substitui o login. É necessário estar online para acessar o painel; o service worker não armazena respostas do Supabase nem intercepta a confirmação de cadastro.
+
+### Avisos de novos jogos
+
+O integrante faz login e ativa **Avisos de novos jogos** em cada aparelho em que deseja receber notificações. No iPhone é necessário abrir pelo ícone instalado na tela inicial. A saída da conta desativa os avisos naquele navegador. O envio é solicitado uma vez após o registro de um novo jogo, para inscrições dos integrantes daquele bolão. O texto da notificação não expõe dados do grupo na tela bloqueada.
+
+O banco usa pg_net e pg_cron para entregar e tentar novamente; veja a migração de notificações. A Edge Function `bolao-push` precisa ter a validação de JWT no gateway desativada pois autentica internamente os participantes e, separadamente, as chamadas de entrega. Para usar outro ambiente, ajuste a origem do Site na Edge Function e a URL de entrega na migração.
