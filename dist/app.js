@@ -195,7 +195,7 @@ el('signup-form').onsubmit = act(el('signup-form'), async event => {
   if (!fullName.includes(' ') || fullName.length < 3) throw new Error('Informe seu nome completo.');
   const phone = normalizePhone(form.get('phone'));
   const email = form.get('email').trim();
-  const emailRedirectTo = new URL('./',window.location.href).href;
+  const emailRedirectTo = new URL('/confirmar-email.html',window.location.origin).href;
   const data = value(await db.auth.signUp({
     email,password:form.get('password'),
     options:{emailRedirectTo,data:{full_name:fullName,phone}}

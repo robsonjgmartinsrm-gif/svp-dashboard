@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#241438">
+  <title>Confirmar e-mail | Bolão dos Amigos</title>
+  <style>
+    :root{font-family:system-ui,sans-serif;color:#211631;background:#f5f3f9}*{box-sizing:border-box}body{margin:0}
+    header{background:#241438;color:#fff}nav{max-width:72rem;margin:auto;display:flex;align-items:center;gap:.75rem;min-height:4.5rem;padding:0 1rem;font-weight:750}
+    .mark{display:grid;place-items:center;width:2.25rem;height:2.25rem;background:#8952cc;border-radius:.7rem}
+    main{width:min(100% - 2rem,34rem);margin:clamp(1.5rem,9vw,5rem) auto}
+    section{padding:clamp(1.25rem,5vw,2.5rem);background:#fff;border:1px solid #e9e2f0;border-radius:1.2rem}
+    .eyebrow{font-size:.9rem;font-weight:750;color:#6329aa}
+    h1{margin:.45rem 0 .75rem;font-size:clamp(1.75rem,6vw,2.5rem);line-height:1.12;letter-spacing:-.035em}
+    p{line-height:1.55;margin:.5rem 0 1.5rem;color:#554665}
+    a{display:inline-flex;align-items:center;min-height:2.75rem;padding:.65rem 1.1rem;background:#6329aa;color:#fff;border-radius:.6rem;text-decoration:none;font-weight:700}
+    a:focus-visible{outline:3px solid #8952cc;outline-offset:4px}
+  </style>
+</head>
+<body>
+<header><nav><span class="mark" aria-hidden="true">✦</span>Bolão dos Amigos</nav></header>
+<main>
+  <section aria-labelledby="title">
+    <span class="eyebrow">CONFIRMAÇÃO DE CADASTRO</span>
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <h1 id="title">Verificando seu e-mail…</h1>
+      <p id="message">Só um instante enquanto conferimos seu link.</p>
+    </div>
+    <a href="/">Ir para o Bolão</a>
+    <noscript><p>Ative o JavaScript para conferir o resultado da confirmação.</p></noscript>
+  </section>
+</main>
+<script type="module" src="/confirmar-email.js"></script>
+</body>
+</html>
